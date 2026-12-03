@@ -1,0 +1,1303 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "P07 | Reflection and Verification Engine",
+    "description": "Generate a structured answer, verify it with deterministic, model and external checks, then reflect and revise within explicit stopping rules. Every run records each round's draft, verdicts and feedback. All operations need X-API-Key. Tenant and caller in the body must match the key. Fixture mode is deterministic and offline. Contract: p07.run/v1; policy p07-policy/2026.12.",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/health/live": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Liveness probe",
+        "description": "Returns 200 while the process is running.",
+        "operationId": "live_health_live_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Live Health Live Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Readiness probe",
+        "description": "Returns 200 when the database answers a trivial query.",
+        "operationId": "ready_health_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/session": {
+      "get": {
+        "tags": [
+          "Session"
+        ],
+        "summary": "Current identity",
+        "description": "Returns the tenant, caller and role bound to the key.",
+        "operationId": "session_api_v1_session_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionInfo"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/verifiers": {
+      "get": {
+        "tags": [
+          "Session"
+        ],
+        "summary": "Verifier catalogue",
+        "description": "The verifiers run on every round, in order.",
+        "operationId": "verifiers_api_v1_verifiers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VerifierInfo"
+                  },
+                  "type": "array",
+                  "title": "Response Verifiers Api V1 Verifiers Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/taxonomy": {
+      "get": {
+        "tags": [
+          "Session"
+        ],
+        "summary": "Error taxonomy",
+        "description": "Categories, retryability and HTTP mapping.",
+        "operationId": "taxonomy_api_v1_taxonomy_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TaxonomyEntry"
+                  },
+                  "type": "array",
+                  "title": "Response Taxonomy Api V1 Taxonomy Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/runs": {
+      "post": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "Start a verification run",
+        "description": "Runs generate, verify and reflect rounds until every verifier passes or a stopping rule fires. Returns 201 for a new run, 200 for a replay. Provider-style failures are reported in `status`, not as HTTP errors.",
+        "operationId": "create_run_api_v1_runs_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[\\w.-]+$",
+              "description": "Client-generated key. Reuse with the same body to replay; a different body gets 409.",
+              "examples": [
+                "run-2026-12-03-refund-01"
+              ],
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-generated key. Reuse with the same body to replay; a different body gets 409."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Idempotent replay of an existing run"
+          },
+          "409": {
+            "description": "Idempotency-Key reused with a different body"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "List recent runs",
+        "description": "Latest 50 runs in the caller's tenant.",
+        "operationId": "list_runs_api_v1_runs_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RunResponse"
+                  },
+                  "title": "Response List Runs Api V1 Runs Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{run_id}": {
+      "get": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "Get one run with its rounds",
+        "description": "Returns the run, every round's draft, verdicts and feedback. Other tenants get 404.",
+        "operationId": "get_run_api_v1_runs__run_id__get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/audit": {
+      "get": {
+        "tags": [
+          "Governance"
+        ],
+        "summary": "Audit events (operator)",
+        "description": "Structured audit events for the tenant.",
+        "operationId": "audit_api_v1_audit_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AuditEvent"
+                  },
+                  "type": "array",
+                  "title": "Response Audit Api V1 Audit Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/metrics": {
+      "get": {
+        "tags": [
+          "Governance"
+        ],
+        "summary": "Operational metrics (operator)",
+        "description": "Run counts by status, verifier failure counts, latency percentiles and token totals.",
+        "operationId": "metrics_api_v1_metrics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricsSnapshot"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/code/{module}": {
+      "get": {
+        "tags": [
+          "Learning"
+        ],
+        "summary": "Allowlisted source for learning",
+        "description": "Returns the source of one allowlisted module. Any other name is rejected.",
+        "operationId": "code_api_v1_code__module__get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "module",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Module"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Code Api V1 Code  Module  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AuditEvent": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "tenant_id": {
+            "type": "string",
+            "title": "Tenant Id"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "actor": {
+            "type": "string",
+            "title": "Actor"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "outcome": {
+            "type": "string",
+            "title": "Outcome"
+          },
+          "policy_version": {
+            "type": "string",
+            "title": "Policy Version"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "tenant_id",
+          "run_id",
+          "actor",
+          "action",
+          "outcome",
+          "policy_version",
+          "created_at"
+        ],
+        "title": "AuditEvent"
+      },
+      "ErrorBody": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "validation",
+                  "authentication",
+                  "authorization",
+                  "not_found",
+                  "conflict",
+                  "rate_limit",
+                  "dependency_timeout",
+                  "unknown_remote_outcome",
+                  "internal"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorBody"
+      },
+      "EvidenceItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Stable citation identifier, for example ev-1.",
+            "examples": [
+              "ev-1"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Source",
+            "examples": [
+              "Refund policy, section 2"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "source",
+          "text"
+        ],
+        "title": "EvidenceItem",
+        "description": "One piece of retrieved or supplied evidence. Treated as untrusted content."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Issue": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "blocking",
+              "advisory"
+            ],
+            "title": "Severity",
+            "default": "blocking"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "Issue"
+      },
+      "MetricsSnapshot": {
+        "properties": {
+          "tenant_id": {
+            "type": "string",
+            "title": "Tenant Id"
+          },
+          "runs_total": {
+            "type": "integer",
+            "title": "Runs Total"
+          },
+          "runs_by_status": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Runs By Status"
+          },
+          "rounds_total": {
+            "type": "integer",
+            "title": "Rounds Total"
+          },
+          "verifier_failures": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Verifier Failures"
+          },
+          "latency_ms_p50": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms P50"
+          },
+          "latency_ms_p95": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms P95"
+          },
+          "latency_ms_p99": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms P99"
+          },
+          "tokens_total": {
+            "type": "integer",
+            "title": "Tokens Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tenant_id",
+          "runs_total",
+          "runs_by_status",
+          "rounds_total",
+          "verifier_failures",
+          "latency_ms_p50",
+          "latency_ms_p95",
+          "latency_ms_p99",
+          "tokens_total"
+        ],
+        "title": "MetricsSnapshot"
+      },
+      "RoundRecord": {
+        "properties": {
+          "round_no": {
+            "type": "integer",
+            "title": "Round No"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft"
+          },
+          "draft_valid": {
+            "type": "boolean",
+            "title": "Draft Valid"
+          },
+          "verdicts": {
+            "items": {
+              "$ref": "#/components/schemas/Verdict"
+            },
+            "type": "array",
+            "title": "Verdicts"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "issue_count": {
+            "type": "integer",
+            "title": "Issue Count"
+          },
+          "feedback": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Feedback"
+          },
+          "reflection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reflection"
+          },
+          "tokens_used": {
+            "type": "integer",
+            "title": "Tokens Used"
+          },
+          "decision": {
+            "type": "string",
+            "title": "Decision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "round_no",
+          "draft",
+          "draft_valid",
+          "verdicts",
+          "passed",
+          "issue_count",
+          "feedback",
+          "reflection",
+          "tokens_used",
+          "decision"
+        ],
+        "title": "RoundRecord"
+      },
+      "RunRequest": {
+        "properties": {
+          "tenant_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Tenant Id",
+            "examples": [
+              "learning-lab"
+            ]
+          },
+          "caller_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Caller Id",
+            "examples": [
+              "local-engineer"
+            ]
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 5,
+            "title": "Purpose"
+          },
+          "task": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 5,
+            "title": "Task"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceItem"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Evidence"
+          },
+          "max_rounds": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Max Rounds",
+            "description": "Generate-verify-reflect rounds.",
+            "default": 3
+          },
+          "timeout_seconds": {
+            "type": "number",
+            "maximum": 60.0,
+            "minimum": 0.5,
+            "title": "Timeout Seconds",
+            "description": "Whole-run deadline.",
+            "default": 20.0
+          },
+          "token_budget": {
+            "type": "integer",
+            "maximum": 16384.0,
+            "minimum": 256.0,
+            "title": "Token Budget",
+            "default": 4096
+          },
+          "max_retries": {
+            "type": "integer",
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Max Retries",
+            "description": "Retries per model call.",
+            "default": 2
+          },
+          "scenario": {
+            "type": "string",
+            "enum": [
+              "none",
+              "needs_revision",
+              "unfixable",
+              "injected_evidence",
+              "generator_timeout_once",
+              "generator_timeout"
+            ],
+            "title": "Scenario",
+            "description": "Fixture-only fault or content scenario.",
+            "default": "none"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tenant_id",
+          "caller_id",
+          "purpose",
+          "task",
+          "evidence"
+        ],
+        "title": "RunRequest",
+        "description": "A verification run. tenant_id and caller_id must match the authenticated key.",
+        "examples": [
+          {
+            "caller_id": "local-engineer",
+            "evidence": [
+              {
+                "id": "ev-1",
+                "source": "Refund policy 2.1",
+                "text": "Items may be returned within 30 days of delivery with a receipt."
+              },
+              {
+                "id": "ev-2",
+                "source": "Refund policy 2.3",
+                "text": "Returns after 30 days are reviewed case by case."
+              }
+            ],
+            "max_retries": 2,
+            "max_rounds": 3,
+            "purpose": "Verify a refund-policy answer before release",
+            "scenario": "needs_revision",
+            "task": "Can a customer return an item after 30 days?",
+            "tenant_id": "learning-lab",
+            "timeout_seconds": 20,
+            "token_budget": 4096
+          }
+        ]
+      },
+      "RunResponse": {
+        "properties": {
+          "contract": {
+            "type": "string",
+            "title": "Contract",
+            "default": "p07.run/v1"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "tenant_id": {
+            "type": "string",
+            "title": "Tenant Id"
+          },
+          "caller_id": {
+            "type": "string",
+            "title": "Caller Id"
+          },
+          "purpose": {
+            "type": "string",
+            "title": "Purpose"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "in_progress",
+              "accepted",
+              "escalated",
+              "stopped_no_progress",
+              "budget_exhausted",
+              "deadline_exceeded",
+              "unknown_outcome",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "stop_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Reason"
+          },
+          "rounds_used": {
+            "type": "integer",
+            "title": "Rounds Used"
+          },
+          "max_rounds": {
+            "type": "integer",
+            "title": "Max Rounds"
+          },
+          "final_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Answer"
+          },
+          "final_citations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Final Citations"
+          },
+          "tokens_used": {
+            "type": "integer",
+            "title": "Tokens Used"
+          },
+          "token_budget": {
+            "type": "integer",
+            "title": "Token Budget"
+          },
+          "timeout_seconds": {
+            "type": "number",
+            "title": "Timeout Seconds"
+          },
+          "max_retries": {
+            "type": "integer",
+            "title": "Max Retries"
+          },
+          "scenario": {
+            "type": "string",
+            "enum": [
+              "none",
+              "needs_revision",
+              "unfixable",
+              "injected_evidence",
+              "generator_timeout_once",
+              "generator_timeout"
+            ],
+            "title": "Scenario"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "title": "Idempotency Key"
+          },
+          "request_fingerprint": {
+            "type": "string",
+            "title": "Request Fingerprint"
+          },
+          "task_sha256": {
+            "type": "string",
+            "title": "Task Sha256"
+          },
+          "task_chars": {
+            "type": "integer",
+            "title": "Task Chars"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Ids"
+          },
+          "quarantined_evidence": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Quarantined Evidence"
+          },
+          "policy_version": {
+            "type": "string",
+            "title": "Policy Version"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/RoundRecord"
+            },
+            "type": "array",
+            "title": "Rounds"
+          },
+          "trace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trace Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "tenant_id",
+          "caller_id",
+          "purpose",
+          "status",
+          "stop_reason",
+          "rounds_used",
+          "max_rounds",
+          "final_answer",
+          "final_citations",
+          "tokens_used",
+          "token_budget",
+          "timeout_seconds",
+          "max_retries",
+          "scenario",
+          "idempotency_key",
+          "request_fingerprint",
+          "task_sha256",
+          "task_chars",
+          "evidence_ids",
+          "quarantined_evidence",
+          "policy_version",
+          "duration_ms",
+          "error",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "RunResponse",
+        "examples": [
+          {
+            "contract": "p07.run/v1",
+            "duration_ms": 14.2,
+            "final_answer": "Items can be returned within 30 days [ev-1].",
+            "final_citations": [
+              "ev-1"
+            ],
+            "id": "3f1c2b8e-0000-4000-8000-000000000001",
+            "max_rounds": 3,
+            "rounds_used": 2,
+            "status": "accepted",
+            "stop_reason": "all_verifiers_passed",
+            "token_budget": 4096,
+            "tokens_used": 512
+          }
+        ]
+      },
+      "SessionInfo": {
+        "properties": {
+          "tenant_id": {
+            "type": "string",
+            "title": "Tenant Id"
+          },
+          "caller_id": {
+            "type": "string",
+            "title": "Caller Id"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "engineer",
+              "operator"
+            ],
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tenant_id",
+          "caller_id",
+          "role"
+        ],
+        "title": "SessionInfo"
+      },
+      "TaxonomyEntry": {
+        "properties": {
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "retryable": {
+            "type": "boolean",
+            "title": "Retryable"
+          },
+          "http_status": {
+            "type": "integer",
+            "title": "Http Status"
+          },
+          "meaning": {
+            "type": "string",
+            "title": "Meaning"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category",
+          "retryable",
+          "http_status",
+          "meaning"
+        ],
+        "title": "TaxonomyEntry"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "Verdict": {
+        "properties": {
+          "verifier": {
+            "type": "string",
+            "title": "Verifier"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "deterministic",
+              "model",
+              "external"
+            ],
+            "title": "Kind"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "score": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Score"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            },
+            "type": "array",
+            "title": "Issues"
+          },
+          "evidence_refs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Refs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verifier",
+          "kind",
+          "passed",
+          "score"
+        ],
+        "title": "Verdict"
+      },
+      "VerifierInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "deterministic",
+              "model",
+              "external"
+            ],
+            "title": "Kind"
+          },
+          "blocking": {
+            "type": "boolean",
+            "title": "Blocking"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "blocking",
+          "description"
+        ],
+        "title": "VerifierInfo"
+      }
+    },
+    "securitySchemes": {
+      "APIKeyHeader": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Health",
+      "description": "Liveness and readiness."
+    },
+    {
+      "name": "Session",
+      "description": "Identity and capability discovery."
+    },
+    {
+      "name": "Runs",
+      "description": "Submit and inspect verification runs."
+    },
+    {
+      "name": "Governance",
+      "description": "Audit and operational metrics (operator role)."
+    },
+    {
+      "name": "Learning",
+      "description": "Allowlisted source for the Code Explained page."
+    }
+  ]
+}

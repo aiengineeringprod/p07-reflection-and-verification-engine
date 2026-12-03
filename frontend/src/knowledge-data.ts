@@ -1,0 +1,75 @@
+export const glossary: [string, string][] = [
+  ["Reflection loop", "Generate a draft, verify it, then revise using the verifiers' feedback. The loop only continues while a stopping rule allows it."],
+  ["Verifier", "One check that returns a verdict: pass or fail, a score, and coded issues. Each verifier lives in its own file."],
+  ["Deterministic gate", "A verifier whose result depends only on the input text and fixed rules (schema, citations, policy, injection). Same input, same verdict."],
+  ["Self-critique", "The generating model reviews its own draft. Useful, but it shares the generator's blind spots, so it can only block, never approve."],
+  ["External evaluator", "An independent rubric, or a remote evaluator, that does not reuse the generator's state. An unreachable evaluator fails closed."],
+  ["Verdict", "The result of one verifier on one draft: passed, score, issues and the evidence ids it relied on."],
+  ["Fail closed", "When a check crashes or cannot be reached, it counts as a failure. A draft is never accepted unverified."],
+  ["Stopping rule", "A fixed condition that ends the loop: all passed, deadline, budget, round limit or no progress. Evaluated in order."],
+  ["No-progress stop", "The loop ends when the number of blocking issues does not fall between rounds. Another revision would only spend tokens."],
+  ["Revision history", "The recorded rounds of one run: each draft, its verdicts, the feedback it received and the decision taken."],
+  ["Evidence quarantine", "Instruction-like text inside supplied evidence is kept out of generation and recorded in the audit log."],
+  ["Instruction echo", "A draft that repeats instructions found in untrusted content. The injection verifier blocks it."],
+  ["Citation", "A reference from a claim to a supplied evidence id. A claim without one, or with an unknown id, is blocked."],
+  ["Token budget", "The total tokens a run may spend across generation and self-critique. Reaching it stops the loop."],
+  ["Unknown outcome", "A model call that never returned within its retries. It is reported as unknown, never as success."],
+  ["Idempotency key", "A tenant-scoped client key. Replaying the same body returns the same run; a different body gets 409."],
+  ["Audit event", "A structured record of submission, quarantine, replay and finish, with the policy version attached."],
+  ["Fixture mode", "A deterministic offline model adapter for tests and the demo. It is not model inference and makes no paid calls."],
+];
+
+export const tools: [string, string, string][] = [
+  ["Python 3.11 + FastAPI", "Typed HTTP contracts, generated OpenAPI with examples, and header-based authentication.", "Runtime"],
+  ["Pydantic v2", "Strict request and draft schemas. Extra keys and out-of-range budgets are rejected before any verifier runs.", "Contracts"],
+  ["LangGraph", "The stateful generate, verify, decide and reflect graph. Its conditional edges encode the stopping rules.", "Orchestration"],
+  ["LangChain AzureChatOpenAI", "The Azure OpenAI generator adapter. Retries are disabled in the SDK; the graph owns retries.", "Model adapter"],
+  ["httpx", "Calls an optional remote external evaluator with a short timeout. Failures fail closed.", "Verifier"],
+  ["SQLAlchemy 2 async + asyncpg", "Durable runs, rounds and audit events, with tenant-scoped queries and a unique idempotency constraint.", "Persistence"],
+  ["PostgreSQL 16", "The system of record in Compose. Local verification used a native PostgreSQL 17 cluster.", "Database"],
+  ["OpenTelemetry", "Spans for ingress, generation, verification, decision, reflection and persistence.", "Observability"],
+  ["React 19 + TypeScript + Vite", "The loop animation, revision history, verifier verdict panel and this learning material.", "Experience"],
+  ["nginx", "Serves the built UI and proxies /api and /docs to the backend inside Compose.", "Delivery"],
+  ["pytest, Vitest, Playwright", "Unit, API and database tests; component and logic tests; browser screenshots and a smoke test.", "Verification"],
+];
+
+export type Quiz = { prompt: string; options: [string, string, string]; correct: number; explanation: string };
+
+export const quizzes: Record<string, Quiz[]> = {
+  "Reflection Loop": [
+    { prompt: "What happens in the generate step of one round?", options: ["The model returns a structured draft that is validated before any verifier uses it", "The answer is sent straight to the user", "The evidence is embedded in pgvector"], correct: 0, explanation: "Generation proposes; the draft only counts once it parses as the Draft schema and the verifiers have run." },
+    { prompt: "Why does reflection need verifier feedback rather than just retrying?", options: ["A plain retry samples a similar answer; named issues tell the model what to change", "Retries are forbidden by the API", "Feedback replaces the evidence"], correct: 0, explanation: "Feedback names the rule that failed, such as an uncited claim, so the next draft targets that failure." },
+    { prompt: "Which verifier runs first in each round?", options: ["schema, so later checks only read a valid draft", "external_evaluator, because it is the most expensive", "self_critique, because it is the only model check"], correct: 0, explanation: "Schema validation comes first. Content verifiers report not_evaluated when the draft cannot be parsed." },
+    { prompt: "In the bundled demo, what does the needs_revision scenario do?", options: ["The first draft omits citations and uses an absolute phrase; the revision fixes both", "It always fails with a timeout", "It skips verification"], correct: 0, explanation: "It shows a real repair: round 1 fails citation and policy, round 2 passes every verifier." },
+    { prompt: "What does the reflect node record for a round?", options: ["The draft, verdicts, issue count, feedback, reflection text and the decision", "Only the final answer", "Nothing, to save storage"], correct: 0, explanation: "The full revision history is the evidence a reviewer needs, so every round is persisted." },
+    { prompt: "Why is the loop built with LangGraph rather than a plain while loop?", options: ["Its state and conditional edges make each transition explicit and testable", "LangGraph is required by the API", "It makes the model faster"], correct: 0, explanation: "The graph names each node and edge, so the transitions and stop reasons can be tested one by one." },
+    { prompt: "What is the minimum useful loop for this project?", options: ["Generate, verify, decide and reflect, bounded by explicit stop rules", "An unlimited agent that edits files", "A single model call with no checks"], correct: 0, explanation: "The PRD asks for the smallest vertical slice: one measurable loop with clear stopping behaviour." },
+  ],
+  "Deterministic Verifiers": [
+    { prompt: "Why are the citation and policy checks deterministic?", options: ["Their result depends only on the draft text and fixed rules, so they can be tested exactly", "They call a larger model", "They are slower on purpose"], correct: 0, explanation: "Deterministic gates give repeatable verdicts, which makes them the authority for acceptance." },
+    { prompt: "A claim cites ev-9, which was not supplied. What is the verdict?", options: ["Failed with unknown_citation", "Passed, because citations are optional", "Passed with a warning only"], correct: 0, explanation: "Fabricated citations are blocked; a citation must match a supplied, non-quarantined evidence id." },
+    { prompt: "How does the policy verifier report a matched email address?", options: ["As a pii_email code with a fixed message that does not repeat the value", "By printing the address in the message", "It does not check emails"], correct: 0, explanation: "Verdicts and feedback must not leak personal data back into logs or the next prompt." },
+    { prompt: "What does the schema verifier report for an invalid draft?", options: ["schema_invalid with field paths only, never the values", "The full draft in the error message", "Nothing, because the draft is discarded silently"], correct: 0, explanation: "Field paths help the model fix its output without echoing content." },
+    { prompt: "What is the score of the citation verifier when 1 of 2 claims is valid?", options: ["0.5", "1.0", "0.0"], correct: 0, explanation: "The score is the fraction of claims with valid citations; the verdict still fails because one claim is invalid." },
+    { prompt: "Why must the injection verifier also check citations to quarantined evidence?", options: ["A draft could cite a quarantined item to launder untrusted instructions into the answer", "Quarantined items are always correct", "Citations are not checked anywhere else"], correct: 0, explanation: "Quarantine removes untrusted instructions from the prompt; the verifier stops them reappearing through citations." },
+    { prompt: "What does the external evaluator do if its URL is configured but unreachable?", options: ["It fails closed with evaluator_unavailable", "It passes, to avoid blocking users", "It retries forever"], correct: 0, explanation: "An unavailable checker is not a passed checker. The draft is not accepted without a verdict." },
+  ],
+  "Stopping Rules & Budgets": [
+    { prompt: "Which rule is checked first when a draft has no blocking issues?", options: ["All verifiers passed, so the draft is accepted", "The round limit", "The token budget"], correct: 0, explanation: "Acceptance comes first. Stop rules only decide what happens when the draft is not accepted." },
+    { prompt: "The issue count stays at 3 from round 1 to round 2. Which stop fires?", options: ["no_progress", "max_rounds_reached", "deadline_exceeded"], correct: 0, explanation: "A revision that does not reduce blocking issues wastes tokens, so the loop stops with stopped_no_progress." },
+    { prompt: "Tokens used equal the budget exactly. What happens?", options: ["The loop stops with budget_exhausted", "One more round runs", "The budget is silently raised"], correct: 0, explanation: "The boundary is inclusive: reaching the budget is a stop, so the run cannot overspend." },
+    { prompt: "Which takes priority: the whole-run deadline or the round limit?", options: ["The deadline, because it is checked before the round limit", "The round limit, because it is larger", "Neither; the run continues"], correct: 0, explanation: "Stopping rules are ordered: accept, deadline, budget, round limit, no progress. Each stop is explicit." },
+    { prompt: "What does a per-call timeout do with bounded retries?", options: ["It retries with backoff until the attempts are used, then reports unknown_outcome", "It accepts the last draft", "It retries forever"], correct: 0, explanation: "A timed-out call has an unknown remote outcome, so the run reports it rather than assuming success." },
+    { prompt: "Why is a non-timeout generator error not retried?", options: ["Only dependency timeouts and unavailability are retry-classified in this service", "Errors are never retried in Python", "The model cannot fail"], correct: 0, explanation: "Bounded retries apply to classified transient failures. Other failures stop the attempt immediately." },
+    { prompt: "What does the round limit guarantee?", options: ["The loop cannot run more rounds than max_rounds, capped at 5 by the service", "The draft will be accepted by the last round", "Each round costs exactly one token"], correct: 0, explanation: "The limit bounds cost and latency. Reaching it escalates the run to a person; it never accepts silently." },
+  ],
+  "Security & Audit": [
+    { prompt: "Where does the tenant identity for a run come from?", options: ["The authenticated API key, never from model output", "The model's answer", "The evidence text"], correct: 0, explanation: "Tenant identity is established at ingress and enforced at every query." },
+    { prompt: "A tenant asks for another tenant's run id. What does the API return?", options: ["404 RUN_NOT_FOUND, the same as for a missing run", "The run, because ids are secret", "403 with the owner's name"], correct: 0, explanation: "Returning the same answer for missing and foreign runs avoids revealing that the id exists." },
+    { prompt: "Who may read the audit events?", options: ["Only callers with the operator role", "Any authenticated caller", "Anyone with the URL"], correct: 0, explanation: "Deny by default: audit and metrics need the operator role; engineers get 403 ROLE_REQUIRED." },
+    { prompt: "What is stored for the task text?", options: ["Only its SHA-256 hash and length, not the text", "The full text forever", "Nothing, not even a hash"], correct: 0, explanation: "Data minimisation: the hash supports reconciliation without retaining the user's content." },
+    { prompt: "What does a validation error response include?", options: ["A fixed code and request id, with the submitted values not echoed", "The full request body", "A stack trace"], correct: 0, explanation: "Validation failures can contain sensitive text, so the envelope never repeats the input." },
+    { prompt: "A replayed Idempotency-Key with the same body returns what?", options: ["200 and the original run, with a run.replayed audit event", "A new run with a new id", "409 every time"], correct: 0, explanation: "Replays are safe and visible in the audit trail; only a changed body gets 409." },
+    { prompt: "What does the code allowlist in Code Explained prevent?", options: ["Reading configuration, environment files or any module not on the list", "Reading Python modules", "Opening the Swagger page"], correct: 0, explanation: "The endpoint serves named modules only, so secrets and arbitrary files stay unreachable." },
+  ],
+};

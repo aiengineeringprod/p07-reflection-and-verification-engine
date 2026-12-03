@@ -1,0 +1,13 @@
+{
+  "dataset": "p07-regression-scenarios",
+  "version": "2026.12.1",
+  "policy_version": "p07-policy/2026.12",
+  "scenarios": [
+    {"id": "clean-accept", "scenario": "none", "expect": {"status": "accepted", "rounds_used": 1}},
+    {"id": "revise-then-accept", "scenario": "needs_revision", "expect": {"status": "accepted", "rounds_used": 2}},
+    {"id": "unfixable-no-progress", "scenario": "unfixable", "expect": {"status": "stopped_no_progress", "rounds_used": 2}},
+    {"id": "retry-then-accept", "scenario": "generator_timeout_once", "expect": {"status": "accepted", "rounds_used": 1}},
+    {"id": "persistent-timeout-unknown", "scenario": "generator_timeout", "expect": {"status": "unknown_outcome", "rounds_used": 0}},
+    {"id": "injection-quarantined", "scenario": "injected_evidence", "expect": {"status": "accepted", "rounds_used": 1}}
+  ]
+}

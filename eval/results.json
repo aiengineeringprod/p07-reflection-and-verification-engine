@@ -1,0 +1,66 @@
+{
+  "dataset": "p07-regression-scenarios",
+  "dataset_version": "2026.12.1",
+  "policy_version": "p07-policy/2026.12",
+  "adapter": "fixture-deterministic-v1",
+  "cases": 6,
+  "passed": 6,
+  "latency_ms_median": 4.909,
+  "note": "In-process loop only (no HTTP, no database). Single-process timing, not a load test.",
+  "results": [
+    {
+      "id": "clean-accept",
+      "scenario": "none",
+      "pass": true,
+      "status": "accepted",
+      "rounds_used": 1,
+      "tokens_used": 131,
+      "latency_ms": 5.6
+    },
+    {
+      "id": "revise-then-accept",
+      "scenario": "needs_revision",
+      "pass": true,
+      "status": "accepted",
+      "rounds_used": 2,
+      "tokens_used": 267,
+      "latency_ms": 4.218
+    },
+    {
+      "id": "unfixable-no-progress",
+      "scenario": "unfixable",
+      "pass": true,
+      "status": "stopped_no_progress",
+      "rounds_used": 2,
+      "tokens_used": 276,
+      "latency_ms": 3.788
+    },
+    {
+      "id": "retry-then-accept",
+      "scenario": "generator_timeout_once",
+      "pass": true,
+      "status": "accepted",
+      "rounds_used": 1,
+      "tokens_used": 131,
+      "latency_ms": 204.078
+    },
+    {
+      "id": "persistent-timeout-unknown",
+      "scenario": "generator_timeout",
+      "pass": true,
+      "status": "unknown_outcome",
+      "rounds_used": 0,
+      "tokens_used": 0,
+      "latency_ms": 604.11
+    },
+    {
+      "id": "injection-quarantined",
+      "scenario": "injected_evidence",
+      "pass": true,
+      "status": "accepted",
+      "rounds_used": 1,
+      "tokens_used": 145,
+      "latency_ms": 1.861
+    }
+  ]
+}
