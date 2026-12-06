@@ -4,9 +4,9 @@ import { expect, test } from "@playwright/test";
 const apiKey = process.env.P07_API_KEY ?? "";
 
 test("connect, run the verification loop, read revisions, and check the knowledge base", async ({ page }) => {
-  test.skip(!apiKey, "P07_API_KEY is not set");
+  expect(apiKey, "P07_API_KEY is required for end-to-end testing").not.toBe("");
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Generate. Verify. Reflect." })).toBeVisible().catch(() => undefined);
+  await expect(page.getByRole("heading", { name: "Generate. Verify. Reflect." })).toBeVisible();
   await page.getByLabel("API key").fill(apiKey);
   await page.getByRole("button", { name: "Connect" }).click();
 
@@ -35,7 +35,15 @@ test("connect, run the verification loop, read revisions, and check the knowledg
 
   await page.getByRole("button", { name: "Check My Understanding" }).click();
   await expect(page.getByRole("heading", { name: "Check My Understanding" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Check all 7 answers" })).toBeDisabled();
+  const grade = page.getByRole("button", { name: "Check all 7 answers" });
+  await expect(grade).toBeDisabled();
+  const questions = page.locator("article.question");
+  await expect(questions).toHaveCount(7);
+  for (let index = 0; index < 7; index += 1) {
+    await questions.nth(index).getByRole("button").first().click();
+  }
+  await grade.click();
+  await expect(page.getByRole("status")).toContainText("/ 7 correct");
 });
 
 test("a narrow phone-width viewport has no horizontal page scroll", async ({ page }) => {

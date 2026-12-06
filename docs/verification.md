@@ -1,5 +1,37 @@
 # Verification report (P07)
 
+## Current isolated fixture Compose release
+
+The 2026-12-05 working-tree campaign passed **96 backend, 16 default frontend
+and 3 browser tests**, with zero skipped tests. Images built successfully;
+the Compose-served UI passed readiness, 10-path OpenAPI and Swagger smoke checks.
+The browser verified accepted revisions, run history and metrics, learning/API
+pages, seven-answer quiz grading and phone overflow. Eight current captures
+are persisted in `docs/screenshots/` and linked from the README.
+The separate optional DOM suite was not rerun in this campaign.
+
+The initial container run exposed a missing `deploy/init.sql` in the test image.
+The API/test build now uses the project-root context and `/app/backend` layout;
+only the test stage copies the repository-relative schema.
+All 23 database API cases execute and pass rather than failing for missing assets.
+The screenshot harness honors the isolated output directory, and missing browser
+credentials or failed heading checks now fail explicitly.
+
+[Machine-readable report](../../../quality/ci-checks/p07-browser-release/results.json)
+and redacted sibling logs record the final commands and cleanup.
+Source SHA-256: `f7e6c85e86064ed0eddf4f757ebb4147e01714ecdbb9dd1f20abcf0e1bb6b826`.
+Owned namespace: `ci-p07-829b8aab87fa`; cleanup passed.
+
+Run `python3 .github/scripts/compose_ci.py --project-id p07 --browser` from the
+project root. The fixture runner uses temporary example-based credentials, never
+the real `.env`. Existing databases and volumes were not changed.
+Live Azure, hosted Actions, clean-checkout reproduction, trace query, load/model
+evaluation and independent acceptance remain unverified.
+
+## Historical native verification
+
+The remaining sections describe the original native run, not the current campaign.
+
 Date of run: 2026-12-03. Environment: macOS (Darwin 27.2), Python 3.11.16 venv, Node 26.10,
 native PostgreSQL 17.11 (Homebrew) on 127.0.0.1:55517.
 
@@ -97,14 +129,14 @@ curl -s http://127.0.0.1:8207/openapi.json > api/openapi.json   # reformatted, 1
 | Non-allowlisted code module | `test_code_endpoint_serves_only_allowlisted_modules` |
 | Error text leaking into responses | `test_validation_errors_do_not_echo_submitted_text` |
 
-## Screenshots
+## Historical screenshots
 
 Eight PNGs in `docs/screenshots/`, captured from the native stack with Playwright at 1440 px width
 (plus a 390 px phone view of the connect screen): `verification-loop.png`, `revision-history.png`,
 `run-history.png`, `knowledge-base.png`, `code-explained.png`, `api-explorer.png`,
 `understanding.png`, `mobile-connect.png`.
 
-## Known gaps to close before any production claim
+## Historical gaps before the current container campaign
 
 - Compose `up`, readiness through nginx, and the Playwright run against the Compose UI.
 - Live Azure runs with real drafts, quota and cost checks.

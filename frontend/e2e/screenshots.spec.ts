@@ -4,11 +4,11 @@ import path from "node:path";
 
 // Captures the screenshots linked from README.md into docs/screenshots/.
 const apiKey = process.env.P07_API_KEY ?? "";
-const outDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "docs", "screenshots");
-
-test.skip(!apiKey, "P07_API_KEY is not set");
+const outDir = process.env.P07_SCREENSHOT_DIR ||
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "docs", "screenshots");
 
 test("capture screenshots of the running app", async ({ page }) => {
+  if (!apiKey) throw new Error("P07_API_KEY is required for screenshot capture");
   test.setTimeout(120000);
   await page.setViewportSize({ width: 1440, height: 1100 });
   await page.goto("/");
@@ -16,7 +16,7 @@ test("capture screenshots of the running app", async ({ page }) => {
   await page.getByRole("button", { name: "Connect" }).click();
   await page.getByRole("button", { name: /Run verification loop/ }).click();
   await expect(page.getByText("Accepted", { exact: true }).first()).toBeVisible({ timeout: 15000 });
-  await page.waitForTimeout(3500);
+  await expect(page.getByLabel("Revision history").getByText("ROUND 01")).toBeVisible();
   const shot = async (name: string, fullPage = false) => page.screenshot({ path: path.join(outDir, name), fullPage });
 
   await shot("verification-loop.png");

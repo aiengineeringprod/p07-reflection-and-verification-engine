@@ -18,7 +18,9 @@ services:
       retries: 20
     restart: unless-stopped
   api:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     environment:
       DATABASE_URL: postgresql+asyncpg://p07:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/p07
       AUTH_KEYS: '{"${P07_API_KEY:?Set P07_API_KEY in .env}":{"tenant_id":"learning-lab","caller_id":"local-operator","role":"operator"}}'
@@ -62,7 +64,8 @@ services:
     profiles: [test]
   tests:
     build:
-      context: ./backend
+      context: .
+      dockerfile: backend/Dockerfile
       target: test
     profiles: [test]
     environment:

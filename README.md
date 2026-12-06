@@ -7,10 +7,9 @@ feedback it received, and why the loop stopped.
 **Stack:** Python 3.11 · FastAPI · Pydantic v2 · LangGraph · LangChain (Azure OpenAI) · SQLAlchemy async
 · PostgreSQL 16 (Compose) · React 19 · TypeScript · Vite · nginx · OpenTelemetry.
 
-**Verification status:** backend and frontend tests, type check, production build and browser tests
-passed on a native stack. **Docker Compose `up` was not run:** the Docker engine did not respond in
-this session. Live Azure was not reached; the demo uses the deterministic fixture. See
-[docs/verification.md](docs/verification.md) for the exact list.
+**Verification status:** the original build ran natively while Docker was unavailable.
+Newer isolated fixture Compose/browser results are recorded in
+[the verification report](docs/verification.md). Live Azure remains unverified.
 
 ![Generate, verify and reflect loop with verifier verdicts](docs/screenshots/verification-loop.png)
 
@@ -177,7 +176,8 @@ The backend database tests need `TEST_DATABASE_URL` pointing at a database whose
 
 ## Limits
 
-Deferred and not verified: live Azure OpenAI; Docker Compose `up` in this session; rate limiting;
+The original native build did not run Compose; current fixture container evidence is recorded separately.
+Deferred and not verified: live Azure OpenAI; rate limiting;
 circuit breaking; retention and deletion; key rotation; load testing; model-quality evaluation
 beyond six deterministic scenarios. Details: [docs/architecture.md](docs/architecture.md#deferred-controls-and-known-limitations).
 
@@ -200,12 +200,12 @@ The [Compose CI workflow](.github/workflows/compose-ci.yml) runs on pull request
 pushes to `main`/`master`, and manual dispatch. It builds images, executes backend
 and frontend tests, starts a fresh fixture stack, and checks readiness, OpenAPI
 and Swagger through the UI proxy.
-Browser scenarios are not part of this project's baseline CI gate.
+This project also runs Playwright scenarios; install frontend dependencies and Chromium before running locally.
 
 Run the same checks from this project directory:
 
 ```bash
-python3 .github/scripts/compose_ci.py --project-id p07
+python3 .github/scripts/compose_ci.py --project-id p07 --browser
 ```
 
 CI generates temporary credentials from `.env.example`; it does not read or

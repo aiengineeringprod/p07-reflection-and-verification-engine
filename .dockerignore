@@ -1,0 +1,11 @@
+**
+!backend/
+!backend/**
+!deploy/
+!deploy/init.sql
+**/.env
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/*.egg-info

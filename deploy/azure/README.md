@@ -19,7 +19,7 @@ reviewed starting point, not as evidence of a cloud deployment.
 ## Build and deploy (outline)
 
 ```sh
-az acr build --registry "$ACR" --image "p07-api:$TAG" --file backend/Dockerfile backend
+az acr build --registry "$ACR" --image "p07-api:$TAG" --file backend/Dockerfile .
 az acr build --registry "$ACR" --image "p07-ui:$TAG" --file frontend/Dockerfile frontend
 az bicep build --file deploy/azure/main.bicep
 az deployment group what-if --resource-group "$RG" --template-file deploy/azure/main.bicep \
